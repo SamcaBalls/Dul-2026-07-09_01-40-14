@@ -7,11 +7,13 @@ using UnityEngine.Events;
 // (volitelně se místo něj spawnou fyzikální úlomky – DestroyableDebris).
 public class Destroyable : MonoBehaviour, IDestroyable
 {
-    public enum DestroyMode { DestroyObject, Deactivate, EventOnly }
+    public enum DestroyMode { DestroyObject, Deactivate, EventOnly, BlowOff }
 
     [Header("Výdrž")]
     [Tooltip("Kolik úderů (damage) objekt vydrží.")]
     [SerializeField] private int hitPoints = 3;
+    [Tooltip("Zesílený objekt (reinforced dveře): sekyra ani kulka mu neublíží, zničit ho jde jen výbuchem.")]
+    [SerializeField] private bool explosionOnly = false;
 
     [Header("Stavy poškození (volitelné)")]
     [Tooltip("Modely stavů jako child objekty: [0] = celé, [1] = po 1. úderu, [2] = po 2. úderu… Aktivní je vždy jen jeden. Když je úderů víc než stavů, zůstane poslední. Prázdné = model se nemění.")]
@@ -32,6 +34,16 @@ public class Destroyable : MonoBehaviour, IDestroyable
     [Tooltip("Vynásobit scale úlomků scalem tohoto objektu (když jsou dveře ve scéně zvětšené/zmenšené a prefab úlomků je v měřítku 1).")]
     [SerializeField] private bool debrisMatchScale = true;
 
+    [Header("Vyražení z pantů (Destroy Mode = BlowOff)")]
+    [Tooltip("Hmotnost vyražených dveří (když Rigidbody ještě nemají).")]
+    [SerializeField] private float blowOffMass = 60f;
+    [Tooltip("Rychlost, kterou dveře vyletí směrem od zásahu/výbuchu (m/s).")]
+    [SerializeField] private float blowOffSpeed = 8f;
+    [Tooltip("Nadzvednutí při vyražení (m/s).")]
+    [SerializeField] private float blowOffUp = 1.5f;
+    [Tooltip("Náhodné roztočení (rad/s), ať dveře nevyletí jako prkno.")]
+    [SerializeField] private float blowOffSpin = 3f;
+
     [Header("Události (zvuk, drop…)")]
     public UnityEvent onHit;
     public UnityEvent onDestroyed;
@@ -47,6 +59,14 @@ public class Destroyable : MonoBehaviour, IDestroyable
     public void TakeHit(ToolHit hit)
     {
         if (isDestroyed) return;
+
+        // Zesílený objekt: obyčejný úder jen odletí jiskrami, HP neubere.
+        if (explosionOnly && !hit.explosive)
+        {
+            SpawnEffect(hitEffect, hit.point,
+                hit.normal != Vector3.zero ? Quaternion.LookRotation(hit.normal) : Quaternion.identity);
+            return;
+        }
 
         hitPoints -= hit.damage;
         hitsTaken++;
@@ -72,6 +92,7 @@ public class Destroyable : MonoBehaviour, IDestroyable
             case DestroyMode.DestroyObject: Destroy(gameObject); break;
             case DestroyMode.Deactivate: gameObject.SetActive(false); break;
             case DestroyMode.EventOnly: break;
+            case DestroyMode.BlowOff: BlowOff(hit); break;
         }
     }
 
@@ -83,6 +104,32 @@ public class Destroyable : MonoBehaviour, IDestroyable
         int active = Mathf.Min(index, damageStages.Length - 1);
         for (int i = 0; i < damageStages.Length; i++)
             if (damageStages[i] != null) damageStages[i].SetActive(i == active);
+    }
+
+    // Dveře zůstanou celé: utrhnou se z pantů (odpojí se od rodiče), dostanou Rigidbody
+    // a vyletí směrem od zásahu. Collidery zůstanou, takže se o ně dá dál zakopnout.
+    private void BlowOff(ToolHit hit)
+    {
+        transform.SetParent(null, true);
+
+        // Pohyblivé Rigidbody nesnese nekonvexní MeshCollider.
+        foreach (MeshCollider mc in GetComponentsInChildren<MeshCollider>())
+            mc.convex = true;
+
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb == null)
+        {
+            rb = gameObject.AddComponent<Rigidbody>();
+            rb.mass = blowOffMass;
+        }
+        rb.isKinematic = false;
+        rb.useGravity = true;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+
+        Vector3 direction = hit.normal != Vector3.zero ? -hit.normal : transform.forward;
+        rb.AddForce(direction * blowOffSpeed + Vector3.up * blowOffUp, ForceMode.VelocityChange);
+        rb.AddTorque(Random.insideUnitSphere * blowOffSpin, ForceMode.VelocityChange);
     }
 
     // Úlomky na místě objektu, rozletí se od bodu úderu ve směru úderu (do povrchu).

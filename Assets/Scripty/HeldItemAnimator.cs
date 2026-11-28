@@ -36,7 +36,8 @@ public class HeldItemAnimator : MonoBehaviour
 
     private void Awake()
     {
-        if (animator == null) animator = GetComponent<Animator>();
+        // Animator bývá na modelu v childu (root posouvá PlayerEquipment).
+        if (animator == null) animator = GetComponentInChildren<Animator>();
     }
 
     // Zavolá PlayerEquipment při vytáhnutí itemu (překrývá se s procedurálním slidem).

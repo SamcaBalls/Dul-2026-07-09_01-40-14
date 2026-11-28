@@ -57,6 +57,8 @@ MonoBehaviour:
   destroyEffect: {fileID: 0}
   effectLifetime: 3
   destroyMode: 0
+  debrisPrefab: {fileID: 0}
+  debrisMatchScale: 1
   onHit:
     m_PersistentCalls:
       m_Calls: []
@@ -82,8 +84,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 2.9491005, z: 1}
-  m_Center: {x: 0, y: 0.97455, z: 0}
+  m_Size: {x: 1, y: 2.2, z: 0.1}
+  m_Center: {x: 0, y: 1.2, z: 0}
 --- !u!1001 &2267453806270395629
 PrefabInstance:
   m_ObjectHideFlags: 0

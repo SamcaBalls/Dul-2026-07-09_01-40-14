@@ -12,4 +12,7 @@ public class ItemData : ScriptableObject
 
     [Tooltip("Objekt, který leží na zemi a dá se sebrat/vyhodit (potřebuje Collider + Rigidbody + WorldItem). Prázdné = použije se inGamePrefab.")]
     public GameObject worldPrefab;
+
+    [Tooltip("Jde item dát do kapsy (a tím do ruky)? Vypni pro věci, které jen leží v batohu (např. náboje).")]
+    public bool canEquip = true;
 }

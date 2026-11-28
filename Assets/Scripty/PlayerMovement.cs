@@ -26,6 +26,10 @@ public class PlayerRigidbodyMovement : MonoBehaviour
     [Tooltip("Když je false, kamera se nehýbe (např. při otevřeném inventáři). Pohyb WASD funguje dál.")]
     public bool CanLook = true;
 
+    // Násobiče nastavované zvenku (např. HeldGun při míření). 1 = normál.
+    [HideInInspector] public float speedMultiplier = 1f;
+    [HideInInspector] public float lookSpeedMultiplier = 1f;
+
     [Header("Plynulost pohledu (Sliding/Smoothing)")]
     [Tooltip("Jak rychle kamera klouže za myší. Nižší číslo = větší skluz (hladší), vyšší číslo = ostřejší reakce.")]
     public float cameraSmoothing = 15.0f; 
@@ -172,7 +176,7 @@ public class PlayerRigidbodyMovement : MonoBehaviour
         if (!CanLook) return;
         if (lookAction == null) return;
 
-        Vector2 lookInput = lookAction.action.ReadValue<Vector2>();
+        Vector2 lookInput = lookAction.action.ReadValue<Vector2>() * lookSpeedMultiplier;
 
         rotationX += -lookInput.y * lookSpeed * 0.05f;
         rotationX = Mathf.Clamp(rotationX, -lookXLimit, lookXLimit);
@@ -203,6 +207,7 @@ public class PlayerRigidbodyMovement : MonoBehaviour
         isSprinting = (sprintAction != null && sprintAction.action.IsPressed()) && !isCrouching;
         float currentSpeed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
 
+        currentSpeed *= speedMultiplier;
         targetVelocity *= currentSpeed;
 
         Vector3 currentVelocity = rb.linearVelocity;

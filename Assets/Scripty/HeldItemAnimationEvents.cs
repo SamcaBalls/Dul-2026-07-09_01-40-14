@@ -9,6 +9,7 @@ public class HeldItemAnimationEvents : MonoBehaviour
     [Header("Události z animace")]
     public UnityEvent onPrimaryHit;
     public UnityEvent onSecondaryHit;
+    public UnityEvent onReloadDone;
 
     // Volá animation event v klipu primárního použití (Function = PrimaryHit).
     public void PrimaryHit()
@@ -21,5 +22,12 @@ public class HeldItemAnimationEvents : MonoBehaviour
     public void SecondaryHit()
     {
         onSecondaryHit?.Invoke();
+    }
+
+    // Volá animation event na konci klipu přebíjení (Function = ReloadDone) –
+    // moment, kdy je náboj v komoře (HeldGun ho teprve teď odebere z batohu).
+    public void ReloadDone()
+    {
+        onReloadDone?.Invoke();
     }
 }

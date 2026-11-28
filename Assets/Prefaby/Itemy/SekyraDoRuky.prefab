@@ -49,7 +49,7 @@ MonoBehaviour:
   animator: {fileID: 7337654161461121428}
   drawTrigger: Draw
   primaryTrigger: UsePrimary
-  secondaryTrigger: UseSecondary
+  secondaryTrigger: 
   primaryHitSuccessTrigger: PrimaryHitSuccess
   useCooldown: 0.5
   onPrimaryUse:
@@ -188,5 +188,8 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   onSecondaryHit:
+    m_PersistentCalls:
+      m_Calls: []
+  onReloadDone:
     m_PersistentCalls:
       m_Calls: []

@@ -5,6 +5,9 @@ public class ItemRuntimeState
 {
     // Glowstick: null = ještě nikdy nedržený (čerstvý kus).
     public GlowSnapshot? glow;
+
+    // Zbraň: je v ní náboj? null = ještě nikdy nedržená (použije se HeldGun.startLoaded).
+    public bool? gunLoaded;
 }
 
 public struct GlowSnapshot

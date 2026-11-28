@@ -92,8 +92,7 @@ public class InventoryManager : MonoBehaviour
     {
         if (pocketIndex == 0) return;
 
-        UIInventoryItem[] items = FindObjectsByType<UIInventoryItem>(
-            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        UIInventoryItem[] items = FindObjectsByType<UIInventoryItem>(FindObjectsInactive.Include);
 
         foreach (UIInventoryItem ui in items)
         {
@@ -112,23 +111,96 @@ public class InventoryManager : MonoBehaviour
         }
     }
 
+    // Je v batohu (ne v kapse) aspoň jeden kus daného itemu? (např. náboj pro přebití)
+    public bool HasBackpackItem(ItemData itemData)
+    {
+        return FindBackpackItem(itemData) != null;
+    }
+
+    // Odebere z batohu jeden kus daného itemu (ubere váhu, zničí UI prvek).
+    // Vrací false, když tam žádný není.
+    public bool TryConsumeBackpackItem(ItemData itemData)
+    {
+        UIInventoryItem ui = FindBackpackItem(itemData);
+        if (ui == null) return false;
+
+        playerStats.currentTotalWeight = Mathf.Max(0f, playerStats.currentTotalWeight - itemData.weight);
+
+        if (ItemHoverName.Instance != null)
+            ItemHoverName.Instance.SetHovered(ui, false);
+
+        Destroy(ui.gameObject);
+        return true;
+    }
+
+    private UIInventoryItem FindBackpackItem(ItemData itemData)
+    {
+        if (itemData == null) return null;
+
+        UIInventoryItem[] items = FindObjectsByType<UIInventoryItem>(FindObjectsInactive.Include);
+
+        foreach (UIInventoryItem ui in items)
+            if (ui.currentPocketIndex == 0 && ui.itemData == itemData)
+                return ui;
+        return null;
+    }
+
     // Voláš odkudkoliv ze hry, když hráč něco sebere ze země
     public bool TryAddRandomItemToBackpack(ItemData newItem)
+    {
+        return AddItemToBackpack(newItem) != null;
+    }
+
+    // Jako TryAddRandomItemToBackpack, ale vrátí UI prvek nového kusu (null = batoh je plný).
+    public UIInventoryItem AddItemToBackpack(ItemData newItem)
     {
         if (playerStats.currentTotalWeight + newItem.weight <= playerStats.maxCapacity)
         {
             playerStats.currentTotalWeight += newItem.weight;
-            SpawnItemInBackpackUI(newItem);
-            return true;
+            return SpawnItemInBackpackUI(newItem);
         }
         else
         {
             Debug.Log("Batoh je plný! Neuneseš to.");
-            return false;
+            return null;
         }
     }
 
-    private void SpawnItemInBackpackUI(ItemData itemData)
+    // Sebraný item rovnou do volné kapsy (přednost má Kapsa 1). Když hráč nic nedrží,
+    // vezme ho rovnou do ruky. Když jsou obě kapsy plné, zůstane v batohu.
+    // Volá WorldItem po sebrání ze země.
+    public bool TryAutoEquipToPocket(UIInventoryItem uiItem)
+    {
+        if (uiItem == null || uiItem.itemData == null || !uiItem.itemData.canEquip) return false;
+
+        UIDropZone freePocket = null;
+        foreach (UIDropZone zone in FindObjectsByType<UIDropZone>(FindObjectsInactive.Include))
+        {
+            if (zone.zoneType != UIDropZone.ZoneType.Pocket || zone.GetComponentInChildren<UIInventoryItem>(true) != null)
+                continue;
+            if (freePocket == null || zone.pocketIndex < freePocket.pocketIndex)
+                freePocket = zone;
+        }
+        if (freePocket == null) return false;
+
+        // Stejně jako drop do kapsy v UIDropZone.
+        uiItem.transform.SetParent(freePocket.transform, false);
+        RectTransform rect = uiItem.GetComponent<RectTransform>();
+        rect.anchoredPosition = Vector2.zero;
+        rect.localRotation = Quaternion.identity;
+        uiItem.currentPocketIndex = freePocket.pocketIndex;
+
+        PlayerEquipment equipment = PlayerEquipment.Instance;
+        if (equipment != null)
+        {
+            equipment.EquipItem(freePocket.pocketIndex, uiItem.itemData, uiItem.RuntimeState);
+            if (equipment.ActivePocket == 0)
+                equipment.SelectPocket(freePocket.pocketIndex);
+        }
+        return true;
+    }
+
+    private UIInventoryItem SpawnItemInBackpackUI(ItemData itemData)
     {
         GameObject newItemObject = Instantiate(itemPrefab, backpackArea);
         UIInventoryItem uiItem = newItemObject.GetComponent<UIInventoryItem>();
@@ -138,6 +210,7 @@ public class InventoryManager : MonoBehaviour
         RectTransform rect = newItemObject.GetComponent<RectTransform>();
         rect.anchoredPosition = RandomPointInBackpack();
         rect.localRotation = Quaternion.Euler(0, 0, Random.Range(-45f, 45f));
+        return uiItem;
     }
 
     // Náhodný bod uvnitř plochy batohu.

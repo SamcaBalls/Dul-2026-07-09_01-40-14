@@ -10,7 +10,7 @@ public class WorldItem : MonoBehaviour
 
     // Zkusí item sebrat do batohu. Vrací true, když se to povedlo (batoh nebyl plný).
     // Při úspěchu se objekt ze světa zničí.
-    public bool TryPickUp()
+    public virtual bool TryPickUp()
     {
         if (itemData == null)
         {
@@ -20,8 +20,12 @@ public class WorldItem : MonoBehaviour
 
         if (InventoryManager.Instance == null) return false;
 
-        bool added = InventoryManager.Instance.TryAddRandomItemToBackpack(itemData);
-        if (added) Destroy(gameObject);
-        return added;
+        UIInventoryItem added = InventoryManager.Instance.AddItemToBackpack(itemData);
+        if (added == null) return false;
+
+        // Volná kapsa → item jde rovnou do ní (a do ruky, když hráč nic nedrží).
+        InventoryManager.Instance.TryAutoEquipToPocket(added);
+        Destroy(gameObject);
+        return true;
     }
 }

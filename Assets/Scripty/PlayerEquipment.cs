@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -66,6 +67,9 @@ public class PlayerEquipment : MonoBehaviour
     private int activePocket = 0;
     private GameObject currentHeldObject; // Aktuálně vytvořený 3D/2D model v ruce
     private HeldItemAnimator currentHeldAnimator; // Animátor klipů aktuálně drženého itemu (může být null)
+    private IHeldItemPose currentHeldPose;         // Vlastní póza itemu (míření zbraně…), může být null
+    private IPrimaryUse currentPrimaryUse;         // Vlastní logika levého tlačítka (sekyra, zbraň), může být null
+    private bool currentHoldsSecondary;            // Item si pravé tlačítko čte sám jako držení (IHoldSecondaryUse)
     private ItemRuntimeState currentHeldState;     // Stav kusu, který je právě v ruce (kam se uloží při schování)
     private float bobTimer = 0f; // Čas pro výpočet houpání drženého předmětu
 
@@ -79,6 +83,19 @@ public class PlayerEquipment : MonoBehaviour
     private float holsterAmount = 0f;
     private bool isHidden = false;        // Vynucené schování (např. ve skrýši)
     private Coroutine switchRoutine;      // Běžící přechod (vytažení/schování)
+    private bool temporaryActive = false; // V ruce je dočasný předmět (např. vysypávaná krabička nábojů)
+
+    // Jde držený item právě použít? (není schovaný, neprobíhá přepínání, inventář je zavřený)
+    public bool CanUseHeldItem =>
+        currentHeldObject != null && !isHidden && switchRoutine == null
+        && !(inventoryUI != null && inventoryUI.IsOpen);
+
+    // Drží hráč pravé tlačítko (a item jde použít)? Čte např. zbraň pro míření.
+    public bool IsSecondaryHeld =>
+        CanUseHeldItem && secondaryUseAction != null && secondaryUseAction.action.IsPressed();
+
+    // Která kapsa je v ruce (0 = nic).
+    public int ActivePocket => activePocket;
 
     private void Awake()
     {
@@ -138,12 +155,13 @@ public class PlayerEquipment : MonoBehaviour
                 if (primaryUseAction != null && primaryUseAction.action.WasPressedThisFrame())
                 {
                     // Nástroj s vlastní logikou (sekyra) si sám rozhodne, jestli švihnout.
-                    IPrimaryUse primaryUse = currentHeldObject.GetComponentInChildren<IPrimaryUse>();
-                    if (primaryUse != null) primaryUse.OnPrimaryUse();
+                    if (currentPrimaryUse != null) currentPrimaryUse.OnPrimaryUse();
                     else if (currentHeldAnimator != null) currentHeldAnimator.TryPrimaryUse();
                 }
 
-                if (secondaryUseAction != null && secondaryUseAction.action.WasPressedThisFrame() && currentHeldAnimator != null)
+                // Item, který si pravé tlačítko čte jako držení (zbraň – míření), jednorázový use nedostane.
+                if (secondaryUseAction != null && secondaryUseAction.action.WasPressedThisFrame() && currentHeldAnimator != null
+                    && !currentHoldsSecondary)
                     currentHeldAnimator.TrySecondaryUse();
             }
 
@@ -213,12 +231,27 @@ public class PlayerEquipment : MonoBehaviour
         // Holster: 0 = klidová pozice, 1 = sjetý dolů o holsterDistance (plynule přes SmoothStep).
         float slide = Mathf.SmoothStep(0f, 1f, holsterAmount) * holsterDistance;
 
+        // Vlastní póza itemu (míření, zpětný ráz…) – může ztlumit bob a sway.
+        Vector3 posePos = Vector3.zero;
+        Quaternion poseRot = Quaternion.identity;
+        float motion = 1f;
+        float bob = 1f;
+        if (currentHeldPose != null)
+        {
+            posePos = currentHeldPose.PosePosition;
+            poseRot = currentHeldPose.PoseRotation;
+            motion = currentHeldPose.MotionScale;
+            bob = currentHeldPose.BobScale;
+        }
+        bobX *= bob; bobY *= bob; tilt *= bob;
+
         // Bob (houpání) + sway (zaostávání při otáčení) se sečtou.
-        currentHeldObject.transform.localPosition = new Vector3(bobX, bobY - slide, 0f) + swayPositionOffset;
-        currentHeldObject.transform.localRotation = Quaternion.Euler(
-            tilt + swayRotationOffset.x,
-            swayRotationOffset.y,
-            tilt * 0.5f + swayRotationOffset.z);
+        currentHeldObject.transform.localPosition =
+            posePos + new Vector3(bobX, bobY, 0f) + swayPositionOffset * motion + Vector3.down * slide;
+        currentHeldObject.transform.localRotation = poseRot * Quaternion.Euler(
+            tilt + swayRotationOffset.x * motion,
+            swayRotationOffset.y * motion,
+            tilt * 0.5f + swayRotationOffset.z * motion);
     }
 
     // Volá se z UI při vložení itemu do kapsy
@@ -330,12 +363,66 @@ public class PlayerEquipment : MonoBehaviour
         Destroy(currentHeldObject);
         currentHeldObject = null;
         currentHeldAnimator = null;
+        currentHeldPose = null;
+        currentPrimaryUse = null;
+        currentHoldsSecondary = false;
         currentHeldState = null;
 
         if (activePocket == 1) { pocket1Data = null; pocket1State = null; }
         else if (activePocket == 2) { pocket2Data = null; pocket2State = null; }
 
         return obj;
+    }
+
+    // Dočasně vezme do ruky předmět, který není v žádné kapse (např. krabička nábojů):
+    // schová, co hráč drží, vytáhne prefab, počká na sequence (animace + logika),
+    // prefab schová a zničí a vrátí do ruky předmět z aktivní kapsy.
+    // Vrací false, když to teď nejde (ve skrýši / už běží jiný dočasný předmět).
+    // slideIn = false: předmět nevyjede zespoda, ale objeví se rovnou v ruce a sequence začne hned
+    // (pro předměty, jejichž animace začíná v jiné pozici, než je klidová – jinak by po vyjetí cukly).
+    public bool PlayTemporaryHeldItem(GameObject prefab, Func<GameObject, IEnumerator> sequence, bool slideIn = true)
+    {
+        if (prefab == null || handSocket == null || isHidden || temporaryActive) return false;
+
+        if (switchRoutine != null) StopCoroutine(switchRoutine);
+        switchRoutine = StartCoroutine(TemporaryHeldItemRoutine(prefab, sequence, slideIn));
+        return true;
+    }
+
+    private IEnumerator TemporaryHeldItemRoutine(GameObject prefab, Func<GameObject, IEnumerator> sequence, bool slideIn)
+    {
+        temporaryActive = true;
+
+        // 1) Předmět z kapsy sjede dolů (stav se uloží jako při běžném schování).
+        if (currentHeldObject != null)
+        {
+            yield return AnimateHolster(1f);
+            SaveHeldState();
+            DestroyHeldObject();
+        }
+
+        // 2) Dočasný předmět vyjede nahoru (nebo se rovnou objeví) a odehraje svou sekvenci.
+        SpawnHeldObject(prefab, null);
+        if (slideIn)
+        {
+            yield return AnimateHolster(0f);
+        }
+        else
+        {
+            holsterAmount = 0f;
+            ApplyHeldItemTransform();
+        }
+
+        if (sequence != null) yield return sequence(currentHeldObject);
+
+        // 3) Sjede dolů a zmizí – nikam se neukládá.
+        yield return AnimateHolster(1f);
+        DestroyHeldObject();
+
+        // 4) Zpátky předmět z aktivní kapsy (změny kapes během sekvence se projeví až teď).
+        temporaryActive = false;
+        switchRoutine = null;
+        RefreshHeldItem();
     }
 
     // Item, který má být právě v ruce (podle aktivní kapsy).
@@ -356,6 +443,9 @@ public class PlayerEquipment : MonoBehaviour
     // Spustí přechod na aktuálně platný předmět (schová starý dolů, vytáhne nový nahoru).
     private void RefreshHeldItem()
     {
+        // Během dočasného předmětu nic nepřepínáme – TemporaryHeldItemRoutine zavolá refresh sama na konci.
+        if (temporaryActive) return;
+
         // Ve skrýši nic nedržíme, jinak předmět z aktivní kapsy.
         ItemData targetData = isHidden ? null : GetActiveData();
         ItemRuntimeState targetState = isHidden ? null : GetActiveState();
@@ -371,35 +461,51 @@ public class PlayerEquipment : MonoBehaviour
         {
             yield return AnimateHolster(1f);
             SaveHeldState();
-            Destroy(currentHeldObject);
-            currentHeldObject = null;
-            currentHeldAnimator = null;
-            currentHeldState = null;
+            DestroyHeldObject();
         }
 
         // 2) Když má nový item model, vytvoří se dole a vyjede nahoru (přijede zespoda).
         if (targetData != null && targetData.inGamePrefab != null)
         {
-            currentHeldObject = Instantiate(targetData.inGamePrefab, handSocket);
-            currentHeldObject.transform.localRotation = Quaternion.identity;
-            currentHeldAnimator = currentHeldObject.GetComponentInChildren<HeldItemAnimator>();
-            currentHeldState = targetState;
-            LoadHeldState();
-
-            bobTimer = 0f;        // houpání začne z klidu
-            holsterAmount = 1f;   // start schovaný dole
-            swayPositionOffset = Vector3.zero;   // sway začne z klidu (žádné cuknutí při vytažení)
-            swayRotationOffset = Vector3.zero;
-            hasLastSocketRotation = false;
-            ApplyHeldItemTransform();
-
-            // Volitelný Draw klip se překrývá s vyjížděním itemu nahoru.
-            if (currentHeldAnimator != null) currentHeldAnimator.PlayDraw();
-
+            SpawnHeldObject(targetData.inGamePrefab, targetState);
             yield return AnimateHolster(0f);
         }
 
         switchRoutine = null;
+    }
+
+    // Vytvoří model v ruce schovaný dole (holsterAmount = 1); vyjetí nahoru řeší volající.
+    private void SpawnHeldObject(GameObject prefab, ItemRuntimeState state)
+    {
+        currentHeldObject = Instantiate(prefab, handSocket);
+        currentHeldObject.transform.localRotation = Quaternion.identity;
+        currentHeldAnimator = currentHeldObject.GetComponentInChildren<HeldItemAnimator>();
+        currentHeldPose = currentHeldObject.GetComponentInChildren<IHeldItemPose>();
+        currentPrimaryUse = currentHeldObject.GetComponentInChildren<IPrimaryUse>();
+        currentHoldsSecondary = currentHeldObject.GetComponentInChildren<IHoldSecondaryUse>() != null;
+        currentHeldState = state;
+        LoadHeldState();
+
+        bobTimer = 0f;        // houpání začne z klidu
+        holsterAmount = 1f;   // start schovaný dole
+        swayPositionOffset = Vector3.zero;   // sway začne z klidu (žádné cuknutí při vytažení)
+        swayRotationOffset = Vector3.zero;
+        hasLastSocketRotation = false;
+        ApplyHeldItemTransform();
+
+        // Volitelný Draw klip se překrývá s vyjížděním itemu nahoru.
+        if (currentHeldAnimator != null) currentHeldAnimator.PlayDraw();
+    }
+
+    private void DestroyHeldObject()
+    {
+        Destroy(currentHeldObject);
+        currentHeldObject = null;
+        currentHeldAnimator = null;
+        currentHeldPose = null;
+        currentPrimaryUse = null;
+        currentHoldsSecondary = false;
+        currentHeldState = null;
     }
 
     // Uloží stav modelu v ruce (např. jas glowsticku) do stavu kusu v inventáři.

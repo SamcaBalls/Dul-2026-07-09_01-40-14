@@ -17,6 +17,17 @@ public class UIDropZone : MonoBehaviour, IDropHandler
 
         if (zoneType == ZoneType.Pocket)
         {
+            // Item, který do ruky nepatří (např. náboj) → kapsa ho nepřijme a vrátí se, odkud přišel.
+            // (Musíme ho vrátit ručně, jinak by ho OnEndDrag vyhodil na zem.)
+            if (draggedItem.itemData != null && !draggedItem.itemData.canEquip)
+            {
+                draggedItem.transform.SetParent(draggedItem.OriginalParent, true);
+                RectTransform draggedRect = draggedItem.GetComponent<RectTransform>();
+                draggedRect.anchoredPosition = draggedItem.OriginalPosition;
+                draggedRect.localRotation = draggedItem.OriginalRotation;
+                return;
+            }
+
             // Item, který v kapse právě je (pokud tam nějaký je) – kandidát na výměnu (swap).
             // Tažený item je během tahání parentovaný na Canvas, takže tady mezi děti nepatří.
             UIInventoryItem existingItem = null;

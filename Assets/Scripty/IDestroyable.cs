@@ -6,6 +6,7 @@ public struct ToolHit
     public Vector3 point;  // bod dopadu raycastu
     public Vector3 normal; // normála povrchu
     public int damage;     // kolik HP úder ubere (sekyra = 1)
+    public bool explosive; // zásah výbuchem (jen ten prorazí zesílené objekty)
 }
 
 // Jediné, co nástroj „vidí" – sekyra nezná konkrétní typy zničitelných objektů.

@@ -70,12 +70,13 @@ public class CrosshairUI : MonoBehaviour
         canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, target, step);
     }
 
-    // Crosshair je vidět, DOKUD není otevřený inventář, hráč není schovaný a nečistí si brýle.
+    // Crosshair je vidět, DOKUD není otevřený inventář, hráč není schovaný, nečistí si brýle
+    // a nemíří zbraní (při míření se kouká přes mušku).
     private bool ShouldShow()
     {
         bool inventoryOpen = inventoryUI != null && inventoryUI.IsOpen;
         bool hiding = playerStats != null && playerStats.isHiding;
         bool cleaning = glassesCleaning != null && glassesCleaning.isRunning;
-        return !inventoryOpen && !hiding && !cleaning;
+        return !inventoryOpen && !hiding && !cleaning && !HeldGun.IsAiming;
     }
 }

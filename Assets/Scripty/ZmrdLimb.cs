@@ -41,6 +41,14 @@ public class ZmrdLimb : MonoBehaviour
     [Tooltip("Lehké zhoupnutí/zapružení ruky hned po pøisátí")]
     public float grabDigInDepth = 0.06f;
 
+    [Header("Organic Idle (Vzduch)")]
+    [Tooltip("Rychlost plavání/zpoždìní ruky za tìlem, když visí v prostoru")]
+    public float idleMoveSpeed = 4f;
+    [Tooltip("Jak moc se ruka houpe/vlní, když nenajde stìnu")]
+    public float idleSwayAmount = 0.15f;
+    [Tooltip("Rychlost pøirozeného houpání")]
+    public float idleSwaySpeed = 2f;
+
     [Header("Cave Detection")]
     public Vector3 rayDirection = new Vector3(-0.4f, -0.2f, 0.8f);
     public float rayDistance = 2.8f;
@@ -65,6 +73,8 @@ public class ZmrdLimb : MonoBehaviour
     private float currentRegrabDelay = 0.1f;
     private float grabImpactTimer = 1f;
 
+    private float swayPhaseOffset;
+
     public bool IsGrounded => isGrabbed;
     public Vector3 LastValidNormal => lastValidNormal;
 
@@ -82,6 +92,8 @@ public class ZmrdLimb : MonoBehaviour
 
     void Start()
     {
+        swayPhaseOffset = Random.Range(0f, 100f);
+
         if (shoulder != null)
         {
             lastValidNormal = shoulder.up;
@@ -166,7 +178,6 @@ public class ZmrdLimb : MonoBehaviour
         }
         else
         {
-            // Poèítáme, jak dlouho je ruka bez chytu; teprve po pøekroèení limitu zmizí
             totalUngrabbedTime += dt;
             if (totalUngrabbedTime >= hideMeshAfterIdleTime)
             {
@@ -178,19 +189,42 @@ public class ZmrdLimb : MonoBehaviour
             float bias = bodyIsMoving ? reachForwardBias : 0.25f;
             FindCaveSurface(currentMoveDir, bias, out Vector3 previewPos, out Vector3 previewNormal, out bool hitFound);
 
-            // Plynulý pøesun ruky obloukem nad stìnou, aby viditelné pøehmátnutí neteleportovalo
-            Vector3 liftedTarget = hitFound ? previewPos + previewNormal * regrabLiftHeight : previewPos;
-            liftedTarget = ClampToArmReach(liftedTarget);
-            Quaternion targetRot = CalculateGripRotation(hitFound ? previewNormal : lastValidNormal);
+            bool canReach = hitFound && (Vector3.Distance(shoulder.position, previewPos) <= maxArmLength * 1.05f);
 
-            ikTarget.position = Vector3.Lerp(ikTarget.position, liftedTarget, dt * regrabMoveSpeed);
-            ikTarget.rotation = Quaternion.Slerp(ikTarget.rotation, targetRot, dt * regrabMoveSpeed);
+            Vector3 liftedTarget;
+            Quaternion targetRot;
+            float currentSpeed;
+
+            if (canReach)
+            {
+                liftedTarget = previewPos + previewNormal * regrabLiftHeight;
+                targetRot = CalculateGripRotation(previewNormal);
+                currentSpeed = regrabMoveSpeed;
+            }
+            else
+            {
+                Vector3 baseDir = shoulder.TransformDirection(rayDirection.normalized);
+                Vector3 searchDir = (baseDir + currentMoveDir * bias).normalized;
+
+                targetRot = Quaternion.LookRotation(searchDir, shoulder.up);
+
+                float t = (Time.time + swayPhaseOffset) * idleSwaySpeed;
+                Vector3 sway = new Vector3(Mathf.Sin(t), Mathf.Cos(t * 1.3f), Mathf.Sin(t * 1.7f)) * idleSwayAmount;
+                sway = shoulder.TransformDirection(sway);
+
+                liftedTarget = shoulder.position + searchDir * (maxArmLength * 0.75f) + sway;
+                currentSpeed = idleMoveSpeed;
+            }
+
+            liftedTarget = ClampToArmReach(liftedTarget);
+
+            ikTarget.position = Vector3.Lerp(ikTarget.position, liftedTarget, dt * currentSpeed);
+            ikTarget.rotation = Quaternion.Slerp(ikTarget.rotation, targetRot, dt * currentSpeed);
 
             if (ungrabbedTimer >= currentRegrabDelay)
             {
                 if (!TryGrabSurface(bias))
                 {
-                    // Pokud se nepodaøilo chytit, zkusí to znovu za chvíli (totalUngrabbedTime dál bìží)
                     ungrabbedTimer = 0f;
                     currentRegrabDelay = Random.Range(regrabDelayMin, regrabDelayMax);
                 }

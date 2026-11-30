@@ -16,5 +16,5 @@ MonoBehaviour:
   itemIcon: {fileID: 10911, guid: 0000000000000000f000000000000000, type: 0}
   weight: 2
   inGamePrefab: {fileID: 0}
-  worldPrefab: {fileID: 7181968587958235140, guid: ee4e6c5a4827b7440be708e8f213dc6a, type: 3}
+  worldPrefab: {fileID: 3988964374076265568, guid: 2f910576757dca741a12dc36bed502ca, type: 3}
   canEquip: 0

@@ -14,6 +14,8 @@ public class CameraZoom : MonoBehaviour
     private float current;      // aktuální posun FOV
     private float requested;    // požadovaný posun FOV
     private int requestFrame = -10;
+    private float extra;        // součet AddOffset() za tento snímek (bez vyhlazení)
+    private float appliedExtra;
 
     public static CameraZoom Get(Camera cam)
     {
@@ -29,6 +31,13 @@ public class CameraZoom : MonoBehaviour
         requestFrame = Time.frameCount;
     }
 
+    // Okamžitý posun FOV jen pro tento snímek, sčítá se se zoomem i s dalšími zdroji
+    // (např. pulz s tepem z pilulky, „dýchání" při paranoie). Volat každý snímek.
+    public void AddOffset(float fovDelta)
+    {
+        extra += fovDelta;
+    }
+
     private void Awake()
     {
         cam = GetComponent<Camera>();
@@ -39,15 +48,19 @@ public class CameraZoom : MonoBehaviour
     {
         if (cam != null) cam.fieldOfView = baseFov;
         current = 0f;
+        extra = appliedExtra = 0f;
     }
 
     private void LateUpdate()
     {
         float target = requestFrame >= Time.frameCount - 1 ? requested : 0f;
-        if (current == target) return; // ustálené → FOV už sedí
+        float e = extra;
+        extra = 0f;
+        if (current == target && e == appliedExtra) return; // ustálené → FOV už sedí
 
         current = Mathf.Lerp(current, target, 1f - Mathf.Exp(-smoothing * Time.deltaTime));
         if (Mathf.Abs(current - target) < 0.01f) current = target;
-        cam.fieldOfView = baseFov + current;
+        appliedExtra = e;
+        cam.fieldOfView = baseFov + current + e;
     }
 }

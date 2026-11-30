@@ -29,6 +29,9 @@ public class PlayerRigidbodyMovement : MonoBehaviour
     // Násobiče nastavované zvenku (např. HeldGun při míření). 1 = normál.
     [HideInInspector] public float speedMultiplier = 1f;
     [HideInInspector] public float lookSpeedMultiplier = 1f;
+    // Násobky z efektů na hráči (např. PillEffect) – zvlášť, ať se neperou se zbraní.
+    [HideInInspector] public float effectSpeedMultiplier = 1f;
+    [HideInInspector] public float effectLookSpeedMultiplier = 1f;
 
     [Header("Plynulost pohledu (Sliding/Smoothing)")]
     [Tooltip("Jak rychle kamera klouže za myší. Nižší číslo = větší skluz (hladší), vyšší číslo = ostřejší reakce.")]
@@ -80,6 +83,12 @@ public class PlayerRigidbodyMovement : MonoBehaviour
     private bool isSprinting = false;
     private bool isVaulting = false;
     private bool isGrounded;
+
+    // Čtou dveře (Door) – poznají podle toho vběhnutí sprintem.
+    public bool IsSprinting => isSprinting;
+    // Rychlost, kterou hráč CHCE jet (ze vstupu), ve world space. Na rozdíl od rb.linearVelocity
+    // ji nesrazí kolize se dveřmi, takže je spolehlivá i v momentu nárazu.
+    public Vector3 DesiredVelocity { get; private set; }
 
     private Quaternion targetBodyRotation;
 
@@ -176,7 +185,7 @@ public class PlayerRigidbodyMovement : MonoBehaviour
         if (!CanLook) return;
         if (lookAction == null) return;
 
-        Vector2 lookInput = lookAction.action.ReadValue<Vector2>() * lookSpeedMultiplier;
+        Vector2 lookInput = lookAction.action.ReadValue<Vector2>() * lookSpeedMultiplier * effectLookSpeedMultiplier;
 
         rotationX += -lookInput.y * lookSpeed * 0.05f;
         rotationX = Mathf.Clamp(rotationX, -lookXLimit, lookXLimit);
@@ -207,8 +216,9 @@ public class PlayerRigidbodyMovement : MonoBehaviour
         isSprinting = (sprintAction != null && sprintAction.action.IsPressed()) && !isCrouching;
         float currentSpeed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
 
-        currentSpeed *= speedMultiplier;
+        currentSpeed *= speedMultiplier * effectSpeedMultiplier;
         targetVelocity *= currentSpeed;
+        DesiredVelocity = targetVelocity;
 
         Vector3 currentVelocity = rb.linearVelocity;
         Vector3 velocityChange = (targetVelocity - currentVelocity);

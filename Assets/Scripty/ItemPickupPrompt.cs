@@ -27,6 +27,9 @@ public class ItemPickupPrompt : MonoBehaviour
     // true = hráč míří na skrýš, do které se může schovat.
     private bool canHide;
 
+    // Text ostatních interakcí (dveře, zástrčka). null/prázdné = nic.
+    private string interactText;
+
     private void Awake()
     {
         if (Instance == null) Instance = this;
@@ -45,6 +48,9 @@ public class ItemPickupPrompt : MonoBehaviour
         // ...jinak nabídka schování, když míří na použitelnou skrýš...
         else if (canHide)
             desired = hideText;
+        // ...jinak jiná interakce (dveře)...
+        else if (!string.IsNullOrEmpty(interactText))
+            desired = interactText;
         // ...jinak nic.
         else
             desired = string.Empty;
@@ -63,5 +69,11 @@ public class ItemPickupPrompt : MonoBehaviour
     public void SetHideAvailable(bool value)
     {
         canHide = value;
+    }
+
+    // Volá PlayerInteract každý snímek. null = hráč nemíří na dveře ani jinou interakci.
+    public void SetInteractText(string text)
+    {
+        interactText = text;
     }
 }

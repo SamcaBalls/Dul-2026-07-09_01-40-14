@@ -6,6 +6,7 @@ using UnityEngine;
 //  • Shake(trauma)  – náhodný třes (Perlin), který plynule odezní. Síla roste s trauma², takže
 //                     malé otřesy jsou jemné a velké (výstřel) pořádně kopnou.
 //  • Kick(euler)    – okamžité „škubnutí" pohledu (zpětný ráz), které se pružinou vrátí zpět.
+//  • Sway(euler)    – trvalé natočení jen pro tento snímek (pomalé „omámené" kymácení). Volat každý snímek.
 //
 // Offset se přičítá jen na konec snímku (LateUpdate) a na začátku dalšího snímku (Update) se zase
 // odečte – ostatní skripty (headbob, skrýš, raycasty) tak vidí kameru vždy bez třesu.
@@ -40,6 +41,7 @@ public class ScreenShake : MonoBehaviour
     private float seed;
     private Vector3 kickAngle;
     private Vector3 kickVelocity;
+    private Vector3 swayAngle; // součet Sway() za tento snímek
 
     // Co jsme na kameru přičetli tento snímek (aby šlo přesně odečíst).
     private Vector3 appliedPos;
@@ -60,10 +62,22 @@ public class ScreenShake : MonoBehaviour
         if (Instance != null) Instance.trauma = Mathf.Clamp01(Instance.trauma + amount);
     }
 
+    // Udrží trauma aspoň na dané hodnotě (trvalý třes, např. z pilulky). Volat každý snímek.
+    public static void Hold(float amount)
+    {
+        if (Instance != null) Instance.trauma = Mathf.Max(Instance.trauma, Mathf.Clamp01(amount));
+    }
+
     // Okamžité škubnutí pohledu (pitch, yaw, roll ve stupních; záporný pitch = nahoru).
     public static void Kick(Vector3 euler)
     {
         if (Instance != null) Instance.kickAngle += euler;
+    }
+
+    // Natočení pohledu jen pro tento snímek (pitch, yaw, roll ve stupních). Více zdrojů se sčítá.
+    public static void Sway(Vector3 euler)
+    {
+        if (Instance != null) Instance.swayAngle += euler;
     }
 
     private void Awake()
@@ -96,7 +110,8 @@ public class ScreenShake : MonoBehaviour
         float dt = Time.deltaTime;
 
         // V klidu (žádné trauma, kick doznělý) kameru vůbec nepřepisujeme.
-        if (trauma <= 0f && kickAngle.sqrMagnitude < 1e-6f && kickVelocity.sqrMagnitude < 1e-4f)
+        if (trauma <= 0f && kickAngle.sqrMagnitude < 1e-6f && kickVelocity.sqrMagnitude < 1e-4f &&
+            swayAngle.sqrMagnitude < 1e-8f)
         {
             kickAngle = kickVelocity = Vector3.zero;
             return;
@@ -109,7 +124,8 @@ public class ScreenShake : MonoBehaviour
         float shake = Mathf.Pow(trauma, traumaExponent) * globalMultiplier;
         float t = Time.time * frequency;
 
-        Vector3 rot = kickAngle * globalMultiplier;
+        Vector3 rot = (kickAngle + swayAngle) * globalMultiplier;
+        swayAngle = Vector3.zero;
         Vector3 pos = Vector3.zero;
         if (shake > 0f)
         {

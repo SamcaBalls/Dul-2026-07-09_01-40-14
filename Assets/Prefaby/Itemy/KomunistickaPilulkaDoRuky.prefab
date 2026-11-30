@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2738782390374949391}
   - component: {fileID: 2460794374061114691}
+  - component: {fileID: 7310452981736510124}
   m_Layer: 0
   m_Name: KomunistickaPilulkaDoRuky
   m_TagString: Untagged
@@ -68,6 +69,7 @@ GameObject:
   - component: {fileID: 3859123976884018005}
   - component: {fileID: 1444612913487525975}
   - component: {fileID: 5860273771809616458}
+  - component: {fileID: 4821937465019283746}
   m_Layer: 0
   m_Name: Pilulka
   m_TagString: Untagged
@@ -169,3 +171,39 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7310452981736510124
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5261463872022289932}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b3c91407cd14dfc8cec5085fd127630, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeldPill
+  swallowSound: {fileID: 0}
+  swallowVolume: 1
+  fallbackDelay: 0.75
+--- !u!114 &4821937465019283746
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6834733876966927798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eda1ca129af03bb4696b0316925d5834, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeldItemAnimationEvents
+  onPrimaryHit:
+    m_PersistentCalls:
+      m_Calls: []
+  onSecondaryHit:
+    m_PersistentCalls:
+      m_Calls: []
+  onReloadDone:
+    m_PersistentCalls:
+      m_Calls: []

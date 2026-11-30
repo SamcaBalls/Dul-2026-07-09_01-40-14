@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: "Zbra\u0148"
   itemIcon: {fileID: 10911, guid: 0000000000000000f000000000000000, type: 0}
-  weight: 15
+  weight: 6
   inGamePrefab: {fileID: 468544631783815988, guid: dac70fdaaa5d11d409cf53f20983705c, type: 3}
   worldPrefab: {fileID: 468544631783815988, guid: ff42ea806bc369841b385d3a297f5e1f, type: 3}
   canEquip: 1

@@ -354,12 +354,29 @@ public class PlayerEquipment : MonoBehaviour
         if (rb != null)
             rb.AddForce(origin.forward * force + Vector3.up * up, ForceMode.VelocityChange);
 
-        // Item spotřebujeme z inventáře (ubere váhu + zničí UI prvek kapsy).
+        // Stav se neukládá – kus opustil inventář (svícení přenáší HeldGlowstick na odhozený kus).
+        RemoveActiveHeldItem();
+        return obj;
+    }
+
+    // Spotřebuje držený item bez hodu (např. snědená pilulka): ubere ho z kapsy
+    // i inventáře a vyprázdní ruku. Vrací false, když teď v ruce nic usazeného není.
+    public bool ConsumeActiveHeldItem()
+    {
+        if (isHidden || switchRoutine != null || currentHeldObject == null) return false;
+        if (GetActiveData() == null) return false;
+
+        RemoveActiveHeldItem();
+        return true;
+    }
+
+    // Item spotřebujeme z inventáře (ubere váhu + zničí UI prvek kapsy) a okamžitě
+    // vyprázdníme ruku (bez holster animace) – item z kapsy zmizel.
+    private void RemoveActiveHeldItem()
+    {
         if (InventoryManager.Instance != null)
             InventoryManager.Instance.RemovePocketItem(activePocket);
 
-        // Okamžité vyprázdnění ruky (bez holster animace) – item z kapsy zmizel.
-        // Stav se neukládá – kus opustil inventář (svícení přenáší HeldGlowstick na odhozený kus).
         Destroy(currentHeldObject);
         currentHeldObject = null;
         currentHeldAnimator = null;
@@ -370,8 +387,6 @@ public class PlayerEquipment : MonoBehaviour
 
         if (activePocket == 1) { pocket1Data = null; pocket1State = null; }
         else if (activePocket == 2) { pocket2Data = null; pocket2State = null; }
-
-        return obj;
     }
 
     // Dočasně vezme do ruky předmět, který není v žádné kapse (např. krabička nábojů):

@@ -97,7 +97,7 @@ MonoBehaviour:
   reloadSound: {fileID: 8300000, guid: 778f2dd3b2e657d498a60c1aabe9336e, type: 3}
   reloadDoneSound: {fileID: 8300000, guid: b0886347d0d2b854fa4c3775bbc05f9f, type: 3}
   aimInSound: {fileID: 8300000, guid: 5ea0093607d52974d882df68e30ddeca, type: 3}
-  otherVolume: 0.333
+  otherVolume: 0.672
   audioSource: {fileID: 2649800491641388264}
   shotTrauma: 1
   shotKick: {x: -7, y: 0, z: 0}

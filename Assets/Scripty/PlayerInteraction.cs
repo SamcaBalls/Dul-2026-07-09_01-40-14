@@ -17,6 +17,8 @@ public class PlayerInteract : MonoBehaviour
     // Na co hráč právě míří – přepočítává se každý snímek (kvůli výpisu názvu itemu).
     private HidingSpot lookedHidingSpot;
     private WorldItem lookedWorldItem;
+    private Door lookedDoor;
+    private DoorLatch lookedLatch;
 
     private void OnEnable()
     {
@@ -53,6 +55,8 @@ public class PlayerInteract : MonoBehaviour
     {
         lookedHidingSpot = null;
         lookedWorldItem = null;
+        lookedDoor = null;
+        lookedLatch = null;
 
         // Ve skrýši po ničem nekoukáme; interakce jde na uloženou skříň.
         bool canScan = playerCamera != null && (playerStats == null || !playerStats.isHiding);
@@ -67,6 +71,16 @@ public class PlayerInteract : MonoBehaviour
             // Skříň má přednost – na ni prompt itemu neukazujeme.
             if (lookedHidingSpot == null)
                 lookedWorldItem = hit.collider.GetComponentInParent<WorldItem>();
+
+            // Dveře: zástrčka (jen z její strany a u zavřených dveří) má přednost před křídlem.
+            if (lookedHidingSpot == null && lookedWorldItem == null)
+            {
+                DoorLatch latch = hit.collider.GetComponent<DoorLatch>();
+                if (latch != null && latch.CanUseFrom(transform.position))
+                    lookedLatch = latch;
+                else
+                    lookedDoor = hit.collider.GetComponentInParent<Door>();
+            }
         }
 
         // Prompt: název itemu, na který míří, nebo nabídka schování u použitelné skrýše.
@@ -76,6 +90,9 @@ public class PlayerInteract : MonoBehaviour
             // Prompt "Schovat se" jen když se hráč z aktuální pozice fakt může schovat
             // (včetně kontroly povoleného směru), ať tam nesvítí, když by stisk F nic neudělal.
             ItemPickupPrompt.Instance.SetHideAvailable(lookedHidingSpot != null && lookedHidingSpot.CanEnterFrom(transform.position));
+            ItemPickupPrompt.Instance.SetInteractText(
+                lookedLatch != null ? lookedLatch.PromptText :
+                lookedDoor != null ? lookedDoor.PromptText : null);
         }
     }
 
@@ -103,6 +120,19 @@ public class PlayerInteract : MonoBehaviour
         if (lookedWorldItem != null)
         {
             lookedWorldItem.TryPickUp();
+            return;
+        }
+
+        // 4. Zástrčka dveří = zamknout/odemknout, křídlo = otevřít/zavřít.
+        if (lookedLatch != null)
+        {
+            lookedLatch.Interact(gameObject);
+            return;
+        }
+
+        if (lookedDoor != null)
+        {
+            lookedDoor.Interact(gameObject);
         }
     }
 }
